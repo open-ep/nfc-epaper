@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- connect-src 'none': the browser itself blocks any upload, photos stay on the device -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="description" content="Turn a photo into text for a 2.13 inch NFC e-paper tag, entirely in the browser.">
+<title>EPD Photo Writer</title>
+<style>
+/* Layout: one narrow tool column on phone; on desktop, panel preview left, controls + output right. */
+:root {
+  --bg: #e9ecec;          /* cool e-paper grey */
+  --surface: #f6f8f8;
+  --ink: #1b2124;
+  --muted: #5b676c;
+  --line: #c9d0d2;
+  --accent: #0d6a85;      /* NFC field blue */
+  --accent-ink: #ffffff;
+  --warn: #9a5b00;
+  --ok: #2f6b3a;
+  --paper: #f3f3ee;       /* panel white pixel */
+  --pixel: #1a1a1a;       /* panel black pixel */
+  --bezel: #2a3033;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14191b; --surface: #1d2427; --ink: #e3e8e9; --muted: #98a4a8; --line: #333d41;
+    --accent: #4fb3cf; --accent-ink: #0b1416; --warn: #e0a64a; --ok: #7cc08a; --bezel: #0b0e0f;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14191b; --surface: #1d2427; --ink: #e3e8e9; --muted: #98a4a8; --line: #333d41;
+  --accent: #4fb3cf; --accent-ink: #0b1416; --warn: #e0a64a; --ok: #7cc08a; --bezel: #0b0e0f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 40px;
+}
+.wrap { max-width: 1040px; margin: 0 auto; display: grid; gap: 20px; }
+header h1 { font-size: 22px; margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+header p { margin: 10px 0 0; color: var(--muted); max-width: 62ch; }
+.cols { display: grid; gap: 20px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 860px) { .cols { grid-template-columns: 1.15fr 1fr; } }
+.cols > * { min-width: 0; }
+section { display: grid; gap: 12px; }
+h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
+
+/* Panel preview: looks like the 2.13" module */
+.module { background: var(--bezel); border-radius: 10px; padding: 14px 14px 22px; position: relative; touch-action: none; }
+.module canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; image-rendering: crisp-edges; background: var(--paper); cursor: grab; border-radius: 2px; }
+.module canvas:active { cursor: grabbing; }
+.module .tag { position: absolute; left: 14px; bottom: 4px; font: 11px var(--font-mono); color: #8a969a; letter-spacing: 0.04em; }
+.module .sample { position: absolute; right: 14px; bottom: 4px; font: 11px var(--font-mono); color: #e0a64a; }
+.hint { font-size: 13px; color: var(--muted); margin: 0; }
+
+.drop { border: 1.5px dashed var(--line); border-radius: 10px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; background: var(--surface); }
+.drop.over { border-color: var(--accent); }
+.drop p { margin: 0; color: var(--muted); font-size: 13px; flex: 1 1 180px; }
+button, .btn { font: 600 15px var(--font-body); border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); padding: 10px 14px; cursor: pointer; min-height: 44px; }
+.btn.primary, button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+button:focus-visible, .btn:focus-within, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.btn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.btn { position: relative; display: inline-flex; align-items: center; }
+
+.controls { display: grid; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; min-height: 40px; padding: 8px 12px; font-weight: 400; }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.slider { display: grid; grid-template-columns: 5.5em 1fr 3em; gap: 10px; align-items: center; }
+.slider label { font-size: 14px; }
+.slider output { font: 13px var(--font-mono); text-align: right; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; min-height: 32px; }
+.check input { flex: none; width: 20px; height: 20px; accent-color: var(--accent); }
+.check small { color: var(--muted); }
+
+.out { display: grid; gap: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font: 13px var(--font-mono); font-variant-numeric: tabular-nums; }
+.pill { font: 600 12px var(--font-body); padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; }
+.pill.ok { color: var(--ok); } .pill.warn { color: var(--warn); }
+textarea { width: 100%; height: 96px; resize: vertical; font: 11px/1.4 var(--font-mono); background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 8px; word-break: break-all; }
+.copied { font-size: 13px; color: var(--ok); min-height: 1.2em; margin: 0; }
+
+code { font-family: var(--font-mono); font-size: 0.92em; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.top { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.lang button { font-size: 14px; }
+:lang(ja) { --font-body: "IBM Plex Sans", "Hiragino Sans", "Yu Gothic UI", "Noto Sans JP", Meiryo, system-ui, sans-serif; }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1>EPD Photo Writer</h1>
+      <div class="seg lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" data-lang="zh-Hant" lang="zh-Hant" aria-pressed="false">繁體中文</button>
+        <button type="button" data-lang="ja" lang="ja" aria-pressed="false">日本語</button>
+      </div>
+    </div>
+    <p data-i18n="lead">Turn a photo into compressed EPD2 text for a 2.13 inch e-paper panel (250×122, black and white), then write it to an ST25DV tag with NFC Tools. Photos are processed on this device only and are never uploaded.</p>
+  </header>
+
+  <div class="cols">
+    <section>
+      <h2 data-i18n="preview">Panel preview</h2>
+      <div class="module" id="module">
+        <canvas id="preview" width="250" height="122" data-i18n-aria="previewAria" aria-label="E-paper preview. Drag to move the crop."></canvas>
+        <span class="tag">250 × 122 · 1-bit</span>
+        <span class="sample" id="sampleTag" data-i18n="sample">Sample picture</span>
+      </div>
+      <p class="hint" data-i18n="hint">Drag the preview to move the crop. The panel will show exactly this picture.</p>
+      <div class="drop" id="drop">
+        <label class="btn primary"><span data-i18n="pick">Choose or take a photo</span>
+          <input type="file" id="file" accept="image/*">
+        </label>
+        <p data-i18n="pickHint">On a phone you can take a photo or pick one from your library. On a computer you can also drop a picture here.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2 data-i18n="adjust">Adjust</h2>
+      <div class="controls">
+        <div class="row">
+          <div class="seg" role="group" data-i18n-aria="fitAria" aria-label="How the picture fits the panel">
+            <button id="modeFill" aria-pressed="true" data-i18n="fill">Fill (crop)</button>
+            <button id="modeFit" aria-pressed="false" data-i18n="fit">Fit whole picture</button>
+          </div>
+          <button id="rotate" data-i18n="rotate">Rotate 90°</button>
+        </div>
+        <div class="slider">
+          <label for="zoom" data-i18n="zoom">Zoom</label>
+          <input type="range" id="zoom" min="1" max="4" step="0.05" value="1">
+          <output id="zoomOut">1.0×</output>
+        </div>
+        <div class="slider">
+          <label for="thresh" data-i18n="thresh">Threshold</label>
+          <input type="range" id="thresh" min="1" max="254" step="1" value="128">
+          <output id="threshOut">128</output>
+        </div>
+        <div class="slider">
+          <label for="bright" data-i18n="bright">Brightness</label>
+          <input type="range" id="bright" min="-80" max="80" step="1" value="0">
+          <output id="brightOut">0</output>
+        </div>
+        <label class="check"><input type="checkbox" id="dither"> <span><span data-i18n="dither">Dithering (Floyd–Steinberg)</span> <small data-i18n="ditherNote">better shading in photos, more data</small></span></label>
+        <label class="check"><input type="checkbox" id="invert"> <span data-i18n="invert">Invert black and white</span></label>
+        <label class="check"><input type="checkbox" id="legacy"> <span><span data-i18n="legacy">Old format EPD1</span> <small data-i18n="legacyNote">only for boards with older firmware, about twice as long</small></span></label>
+      </div>
+
+      <h2 data-i18n="output">Output</h2>
+      <div class="out">
+        <div class="stats">
+          <span id="fmt">—</span>
+          <span id="chars">—</span>
+          <span id="bytes">—</span>
+          <span class="pill ok" id="pill">—</span>
+        </div>
+        <textarea id="text" readonly data-i18n-aria="textAria" aria-label="Text to write to the tag"></textarea>
+        <div class="row">
+          <button class="primary" id="copy" data-i18n="copy">Copy text</button>
+          <p class="copied" id="copied" role="status"></p>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// ENCODER-BEGIN (must stay byte-identical in behaviour to make_tag_bin.py)
+function packbits(data) {
+  const out = [];
+  let i = 0;
+  const n = data.length;
+  while (i < n) {
+    let run = 1;
+    while (i + run < n && run < 128 && data[i + run] === data[i]) run++;
+    if (run >= 2) { out.push((257 - run) & 0xff, data[i]); i += run; continue; }
+    let j = i;
+    while (j < n && j - i < 128) {
+      if (j + 1 < n && data[j + 1] === data[j]) break;
+      j++;
+    }
+    out.push(j - i - 1);
+    for (let k = i; k < j; k++) out.push(data[k]);
+    i = j;
+  }
+  return Uint8Array.from(out);
+}
+function unpackbits(data, n) {
+  const out = [];
+  let i = 0;
+  while (i < data.length && out.length < n) {
+    let c = data[i++]; if (c > 127) c -= 256;
+    if (c >= 0) { for (let k = 0; k <= c; k++) out.push(data[i + k]); i += c + 1; }
+    else if (c !== -128) { for (let k = 0; k < 1 - c; k++) out.push(data[i]); i++; }
+  }
+  return out;
+}
+function toPayload(white, w, h) {          // white: Uint8Array w*h, 1 = white
+  const stride = (w + 7) >> 3;
+  const p = new Uint8Array(4 + stride * h);
+  p[0] = w >> 8; p[1] = w & 0xff; p[2] = h >> 8; p[3] = h & 0xff;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (white[y * w + x]) p[4 + y * stride + (x >> 3)] |= 0x80 >> (x & 7);
+  return p;
+}
+// EPD2: same header, rows compressed with raw DEFLATE (about half of EPD1)
+async function epd2String(payload) {
+  const cs = new CompressionStream("deflate-raw");
+  const z = new Uint8Array(await new Response(new Blob([payload.subarray(4)]).stream().pipeThrough(cs)).arrayBuffer());
+  const blob = new Uint8Array(4 + z.length);
+  blob.set(payload.subarray(0, 4)); blob.set(z, 4);
+  let s = "";
+  for (let k = 0; k < blob.length; k += 0x8000) s += String.fromCharCode.apply(null, blob.subarray(k, k + 0x8000));
+  return { text: "EPD2:" + btoa(s), packed: blob.length };
+}
+const hasDeflate = typeof CompressionStream === "function" && (() => { try { new CompressionStream("deflate-raw"); return true; } catch (e) { return false; } })();
+function epd1String(payload) {
+  const rows = payload.subarray(4);
+  const packed = packbits(rows);
+  const back = unpackbits(packed, rows.length);
+  if (back.length !== rows.length || back.some((v, k) => v !== rows[k])) throw new Error("PackBits round-trip failed");
+  const blob = new Uint8Array(4 + packed.length);
+  blob.set(payload.subarray(0, 4)); blob.set(packed, 4);
+  let s = "";
+  for (let k = 0; k < blob.length; k += 0x8000) s += String.fromCharCode.apply(null, blob.subarray(k, k + 0x8000));
+  return { text: "EPD1:" + btoa(s), packed: blob.length };
+}
+// ENCODER-END
+
+const W = 250, H = 122;
+const $ = (id) => document.getElementById(id);
+const preview = $("preview"), pctx = preview.getContext("2d");
+const work = document.createElement("canvas"); work.width = W; work.height = H;
+const wctx = work.getContext("2d", { willReadFrequently: true });
+const st = { src: null, rot: 0, mode: "fill", zoom: 1, fx: 0.5, fy: 0.5 };
+
+function rotated() {
+  const s = st.src, r = st.rot % 360;
+  if (!r) return s;
+  const c = document.createElement("canvas");
+  const sw = s.naturalWidth || s.width, sh = s.naturalHeight || s.height;
+  c.width = r % 180 ? sh : sw; c.height = r % 180 ? sw : sh;
+  const x = c.getContext("2d");
+  x.translate(c.width / 2, c.height / 2); x.rotate(r * Math.PI / 180);
+  x.drawImage(s, -sw / 2, -sh / 2);
+  return c;
+}
+let rotCache = null, rotKey = "";
+function source() {
+  const key = st.rot + "|" + (st.src && st.src.__id);
+  if (key !== rotKey) { rotCache = rotated(); rotKey = key; }
+  return rotCache;
+}
+function geom() {
+  const s = source();
+  const iw = s.naturalWidth || s.width, ih = s.naturalHeight || s.height;
+  const base = st.mode === "fill" ? Math.max(W / iw, H / ih) : Math.min(W / iw, H / ih);
+  const sc = base * st.zoom, dw = iw * sc, dh = ih * sc;
+  const ex = dw - W, ey = dh - H;
+  return { s, dw, dh, ex, ey, x: ex > 0 ? -ex * st.fx : -ex / 2, y: ey > 0 ? -ey * st.fy : -ey / 2 };
+}
+
+let renderSeq = 0;
+async function render() {
+  if (!st.src) return;
+  const seq = ++renderSeq;
+  const g = geom();
+  wctx.fillStyle = "#fff"; wctx.fillRect(0, 0, W, H);
+  wctx.imageSmoothingQuality = "high";
+  wctx.drawImage(g.s, g.x, g.y, g.dw, g.dh);
+  const d = wctx.getImageData(0, 0, W, H).data;
+  const t = +$("thresh").value, b = +$("bright").value;
+  const lum = new Float32Array(W * H);
+  for (let k = 0; k < W * H; k++) lum[k] = 0.299 * d[4 * k] + 0.587 * d[4 * k + 1] + 0.114 * d[4 * k + 2] + b;
+  const white = new Uint8Array(W * H);
+  if ($("dither").checked) {
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const k = y * W + x, old = lum[k], nv = old >= t ? 255 : 0, e = old - nv;
+      white[k] = nv ? 1 : 0;
+      if (x + 1 < W) lum[k + 1] += e * 7 / 16;
+      if (y + 1 < H) {
+        if (x > 0) lum[k + W - 1] += e * 3 / 16;
+        lum[k + W] += e * 5 / 16;
+        if (x + 1 < W) lum[k + W + 1] += e * 1 / 16;
+      }
+    }
+  } else {
+    for (let k = 0; k < W * H; k++) white[k] = lum[k] >= t ? 1 : 0;
+  }
+  if ($("invert").checked) for (let k = 0; k < W * H; k++) white[k] ^= 1;
+
+  const img = pctx.createImageData(W, H);
+  for (let k = 0; k < W * H; k++) {
+    const v = white[k] ? [243, 243, 238] : [26, 26, 26];
+    img.data[4 * k] = v[0]; img.data[4 * k + 1] = v[1]; img.data[4 * k + 2] = v[2]; img.data[4 * k + 3] = 255;
+  }
+  pctx.putImageData(img, 0, 0);
+
+  const payload = toPayload(white, W, H);
+  const useV1 = $("legacy").checked || !hasDeflate;
+  const r = useV1 ? epd1String(payload) : await epd2String(payload);
+  if (seq !== renderSeq) return;            // a newer render started meanwhile
+  $("text").value = r.text;
+  const recBytes = r.text.length + 3 + 6 + 4 + 8;   // lang + record hdr + TLV + CC, approx tag usage
+  $("chars").textContent = tr("chars", r.text.length.toLocaleString("en"));
+  $("bytes").textContent = tr("bytes", (recBytes / 1024).toFixed(1));
+  const pill = $("pill");
+  $("fmt").textContent = r.text.slice(0, 4);
+  if (r.text.length <= 2000) { pill.className = "pill ok"; pill.textContent = tr("short"); }
+  else { pill.className = "pill warn"; pill.textContent = tr("long"); }
+  $("copied").textContent = "";
+}
+
+function setOut(id, v) { $(id).textContent = v; }
+["thresh", "bright", "zoom"].forEach((id) => $(id).addEventListener("input", () => {
+  st.zoom = +$("zoom").value;
+  setOut("threshOut", $("thresh").value); setOut("brightOut", $("bright").value);
+  setOut("zoomOut", st.zoom.toFixed(1) + "×");
+  render();
+}));
+["dither", "invert", "legacy"].forEach((id) => $(id).addEventListener("change", render));
+function setMode(m) {
+  st.mode = m;
+  $("modeFill").setAttribute("aria-pressed", m === "fill");
+  $("modeFit").setAttribute("aria-pressed", m === "fit");
+  render();
+}
+$("modeFill").onclick = () => setMode("fill");
+$("modeFit").onclick = () => setMode("fit");
+$("rotate").onclick = () => { st.rot = (st.rot + 90) % 360; st.fx = st.fy = 0.5; render(); };
+
+// drag to pan
+let drag = null;
+preview.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; preview.setPointerCapture(e.pointerId); });
+preview.addEventListener("pointermove", (e) => {
+  if (!drag || !st.src) return;
+  const g = geom(), k = W / preview.getBoundingClientRect().width;
+  const dx = (e.clientX - drag.x) * k, dy = (e.clientY - drag.y) * k;
+  drag = { x: e.clientX, y: e.clientY };
+  if (g.ex > 0) st.fx = Math.min(1, Math.max(0, st.fx - dx / g.ex));
+  if (g.ey > 0) st.fy = Math.min(1, Math.max(0, st.fy - dy / g.ey));
+  render();
+});
+["pointerup", "pointercancel"].forEach((ev) => preview.addEventListener(ev, () => { drag = null; }));
+
+let srcId = 0;
+function useImage(im, isSample) {
+  im.__id = ++srcId;
+  st.src = im; st.fx = st.fy = 0.5; st.zoom = 1; $("zoom").value = 1; setOut("zoomOut", "1.0×");
+  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+  st.rot = ih > iw ? 90 : 0;            // portrait photo -> landscape panel
+  $("sampleTag").hidden = !isSample;
+  render();
+}
+function loadFile(f) {
+  if (!f || !f.type.startsWith("image/")) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { useImage(im, false); URL.revokeObjectURL(url); };
+  im.onerror = () => { $("copied").textContent = tr("badFile"); };
+  im.src = url;
+}
+$("file").addEventListener("change", (e) => loadFile(e.target.files[0]));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => loadFile(e.dataTransfer.files[0]));
+document.addEventListener("paste", (e) => {
+  const it = [...(e.clipboardData?.items || [])].find((i) => i.type.startsWith("image/"));
+  if (it) loadFile(it.getAsFile());
+});
+
+$("copy").addEventListener("click", () => {
+  const ta = $("text"), msg = $("copied");
+  const fallback = () => { ta.focus(); ta.select(); ta.setSelectionRange(0, ta.value.length); msg.textContent = tr("selected"); };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value).then(() => { msg.textContent = tr("copied", ta.value.length); }, fallback);
+  } else fallback();
+});
+
+// Languages. English page text lives in the HTML; the other languages replace it by data-i18n key.
+const DYN = {
+  en: { chars: "{0} characters", bytes: "about {0} KB of 8 KB on the tag", short: "Short: quick to write", long: "Longer: keep the phone flat and still",
+    badFile: "This file cannot be read. Choose a JPG or PNG picture.", selected: "All text is selected. Choose Copy.", copied: "Copied {0} characters. Paste them in NFC Tools." },
+  "zh-Hant": { chars: "{0} 字元", bytes: "tag 用量約 {0} KB / 8 KB", short: "短：很快就能寫完", long: "較長：手機要平放不動",
+    badFile: "這個檔案無法讀取，請換一張 JPG 或 PNG。", selected: "已選取全部文字，請按「拷貝」。", copied: "已複製 {0} 字元，到 NFC Tools 貼上。" },
+  ja: { chars: "{0}文字", bytes: "タグ使用量 約{0} KB / 8 KB", short: "短め：すぐに書き込めます", long: "長め：スマートフォンを動かさないでください",
+    badFile: "このファイルは読み込めません。JPGかPNGの画像を選んでください。", selected: "テキストをすべて選択しました。「コピー」を選んでください。", copied: "{0}文字をコピーしました。NFC Toolsに貼り付けてください。" }
+};
+const PAGE = {
+  "zh-Hant": {
+    lead: "把照片轉成 2.13 吋電子紙（250×122，黑白）用的 EPD2 壓縮文字，再用 NFC Tools 寫進 ST25DV tag。照片只在這台裝置上處理，不會上傳。",
+    preview: "面板預覽", previewAria: "電子紙預覽，可拖曳調整裁切位置", sample: "範例圖",
+    hint: "在預覽上拖曳可以移動裁切位置。面板會顯示跟預覽一樣的畫面。",
+    pick: "選照片或拍照", pickHint: "手機可以拍照，或從照片圖庫選一張。電腦也可以直接把圖片拖到這裡。",
+    adjust: "調整", fitAria: "圖片放入面板的方式", fill: "填滿（裁切）", fit: "完整放入", rotate: "旋轉 90°",
+    zoom: "放大", thresh: "黑白門檻", bright: "亮度",
+    dither: "抖色（Floyd–Steinberg）", ditherNote: "照片層次較好，資料變大", invert: "黑白反相",
+    legacy: "舊格式 EPD1", legacyNote: "只給韌體較舊的板子用，長度約兩倍",
+    output: "輸出", textAria: "要寫進 tag 的文字", copy: "複製文字"
+  },
+  ja: {
+    lead: "写真を2.13インチ電子ペーパー（250×122、白黒）用のEPD2圧縮テキストに変換し、NFC ToolsでST25DVタグに書き込みます。写真はこの端末の中だけで処理され、アップロードされることはありません。",
+    preview: "パネルのプレビュー", previewAria: "電子ペーパーのプレビュー。ドラッグすると切り抜き位置を調整できます", sample: "サンプル画像",
+    hint: "プレビューをドラッグすると、切り抜き位置を動かせます。パネルにはプレビューと同じ画像が表示されます。",
+    pick: "写真を選ぶ・撮る", pickHint: "スマートフォンでは、写真を撮るか、ライブラリから選べます。パソコンでは、画像をここにドラッグ＆ドロップすることもできます。",
+    adjust: "調整", fitAria: "画像の収め方", fill: "画面いっぱい（切り抜き）", fit: "全体を表示", rotate: "90°回転",
+    zoom: "拡大", thresh: "しきい値", bright: "明るさ",
+    dither: "ディザリング（Floyd–Steinberg）", ditherNote: "写真の濃淡がきれいに出ますが、データ量が増えます", invert: "白黒を反転",
+    legacy: "旧形式 EPD1", legacyNote: "ファームウェアが古いボード向け。テキストの長さは約2倍になります",
+    output: "出力", textAria: "タグに書き込むテキスト", copy: "テキストをコピー"
+  }
+};
+let lang = "en";
+function tr(key, v) { return DYN[lang][key].replace("{0}", v); }
+PAGE.en = {};
+document.querySelectorAll("[data-i18n]").forEach((e) => { PAGE.en[e.dataset.i18n] = e.textContent; });
+document.querySelectorAll("[data-i18n-aria]").forEach((e) => { PAGE.en[e.dataset.i18nAria] = e.getAttribute("aria-label"); });
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  document.querySelectorAll("[data-i18n]").forEach((e) => { e.textContent = PAGE[l][e.dataset.i18n]; });
+  document.querySelectorAll("[data-i18n-aria]").forEach((e) => { e.setAttribute("aria-label", PAGE[l][e.dataset.i18nAria]); });
+  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.lang === l));
+  render();
+}
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => {
+  setLang(b.dataset.lang);
+  try { localStorage.setItem("lang", b.dataset.lang); } catch (e) { /* private window */ }
+}));
+// ?lang=ja in the address wins, then the last choice, then English
+(function () {
+  let saved = null;
+  try { saved = localStorage.getItem("lang"); } catch (e) { /* private window */ }
+  const want = [new URLSearchParams(location.search).get("lang"), saved].find((l) => l && Object.hasOwn(PAGE, l));
+  if (want) setLang(want);
+})();
+
+// sample scene so the page opens in a working state
+(function sample() {
+  const c = document.createElement("canvas"); c.width = 800; c.height = 390;
+  const x = c.getContext("2d");
+  const sky = x.createLinearGradient(0, 0, 0, 390); sky.addColorStop(0, "#9fb4c4"); sky.addColorStop(1, "#eef2f4");
+  x.fillStyle = sky; x.fillRect(0, 0, 800, 390);
+  x.fillStyle = "#fbfbf6"; x.beginPath(); x.arc(610, 110, 56, 0, 7); x.fill();
+  x.fillStyle = "#6d7f88"; x.beginPath(); x.moveTo(0, 300); x.lineTo(170, 150); x.lineTo(300, 260); x.lineTo(430, 120); x.lineTo(620, 300); x.lineTo(800, 210); x.lineTo(800, 390); x.lineTo(0, 390); x.fill();
+  x.fillStyle = "#2c363b"; x.fillRect(0, 320, 800, 70);
+  x.fillStyle = "#111"; x.font = "bold 46px sans-serif"; x.fillText("Open-EP", 36, 70);
+  useImage(c, true);
+})();
+</script>
+</body>
+</html>

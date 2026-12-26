@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 640" width="680" height="640" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+<title>photo-writer architecture</title><desc>A phone turns a photo into text and writes it over NFC to the ST25DV tag on the X-NUCLEO-NFC07A1. The MCXN236 on the FRDM-MCXN236 reads the tag over I2C and drives the PIXPAPER-213-M e-paper over SPI.</desc>
+<defs><marker id="m0" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0d7f96"/></marker><marker id="m1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#c45a00"/></marker><marker id="m2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="4.5" markerHeight="4.5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#23832a"/></marker></defs>
+<rect width="680" height="640" rx="18" fill="#f3f6f9"/>
+<rect x="24" y="24" width="280" height="270" rx="14" fill="#fff" stroke="#d3dce5" stroke-width="1.5"/>
+<rect x="46" y="46" width="92" height="172" rx="14" fill="#1c2733"/><rect x="52" y="54" width="80" height="156" rx="8" fill="#fff"/>
+<g transform="translate(58 70) scale(0.68 0.7)"><rect width="100" height="60" fill="#bfe0f2"/>
+<circle cx="76" cy="16" r="8" fill="#ffd257" stroke="#ffd257" stroke-width="0"/>
+<path d="M0 60V46L28 20L50 44L66 30L100 56V60z" fill="#6b9c7d"/><path d="M0 60V54L40 40L100 60z" fill="#3c6e57"/></g>
+<rect x="58" y="124" width="62" height="5" rx="2.5" fill="#c3d0db"/>
+<rect x="58" y="134" width="68" height="5" rx="2.5" fill="#c3d0db"/>
+<rect x="58" y="144" width="56" height="5" rx="2.5" fill="#c3d0db"/>
+<rect x="58" y="154" width="66" height="5" rx="2.5" fill="#c3d0db"/>
+<rect x="58" y="164" width="40" height="5" rx="2.5" fill="#c3d0db"/>
+<rect x="58" y="182" width="68" height="18" rx="5" fill="#0d7f96"/>
+<text x="92" y="195" font-size="12" fill="#fff" text-anchor="middle" font-weight="700">Copy</text>
+<text x="154" y="82" font-size="19" fill="#1c2733" text-anchor="start" font-weight="700">photo-writer</text>
+<text x="154" y="105" font-size="16" fill="#5a6875" text-anchor="start" font-weight="400">photo to text</text>
+<path d="M162 118V146" stroke="#0d7f96" stroke-width="3" fill="none" marker-end="url(#m0)"/>
+<text x="176" y="138" font-size="15" fill="#0d7f96" text-anchor="start" font-weight="600">paste</text>
+<text x="154" y="174" font-size="19" fill="#1c2733" text-anchor="start" font-weight="700">NFC Tools</text>
+<text x="154" y="197" font-size="16" fill="#5a6875" text-anchor="start" font-weight="400">writes the tag</text>
+<text x="164.0" y="256" font-size="20" fill="#1c2733" text-anchor="middle" font-weight="700">Phone (Android, iPhone)</text>
+<text x="164.0" y="280" font-size="16" fill="#5a6875" text-anchor="middle" font-weight="400">no custom app</text>
+<rect x="366" y="14" width="300" height="612" rx="18" fill="none" stroke="#2850aa" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="376" y="24" width="280" height="270" rx="14" fill="#fff" stroke="#d3dce5" stroke-width="1.5"/>
+<circle cx="516.0" cy="128" r="84" fill="#2850aa"/>
+<circle cx="516.0" cy="128" r="76" fill="none" stroke="#e3bd62" stroke-width="2"/>
+<circle cx="516.0" cy="128" r="69" fill="none" stroke="#e3bd62" stroke-width="2"/>
+<circle cx="516.0" cy="128" r="62" fill="none" stroke="#e3bd62" stroke-width="2"/>
+<circle cx="516.0" cy="128" r="55" fill="none" stroke="#e3bd62" stroke-width="2"/>
+<circle cx="516.0" cy="128" r="44" fill="#fff"/>
+<text x="516.0" y="124" font-size="17" fill="#2850aa" text-anchor="middle" font-weight="700">NFC tag</text>
+<text x="516.0" y="144" font-size="15" fill="#5a6875" text-anchor="middle" font-weight="400">8 KB</text>
+<text x="516.0" y="248" font-size="20" fill="#1c2733" text-anchor="middle" font-weight="700">ST X-NUCLEO-NFC07A1</text>
+<text x="516.0" y="274" font-size="17" fill="#5a6875" text-anchor="middle" font-weight="400">ST25DV64KC</text>
+<rect x="376" y="346" width="280" height="270" rx="14" fill="#fff" stroke="#d3dce5" stroke-width="1.5"/>
+<rect x="410" y="372" width="212" height="144" rx="10" fill="#26323d"/>
+<rect x="422" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="436" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="450" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="464" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="478" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="492" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="506" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="520" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="534" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="548" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="562" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="576" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="590" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="604" y="380" width="7" height="7" fill="#e3bd62"/>
+<rect x="422" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="436" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="450" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="464" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="478" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="492" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="506" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="520" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="534" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="548" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="562" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="576" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="590" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="604" y="502" width="7" height="7" fill="#e3bd62"/>
+<rect x="470.0" y="400" width="92" height="88" rx="6" fill="#0e151b" stroke="#8c9aa7" stroke-width="2"/>
+<text x="516.0" y="441" font-size="17" fill="#fff" text-anchor="middle" font-weight="700">MCXN236</text>
+<text x="516.0" y="463" font-size="15" fill="#b9c6d1" text-anchor="middle" font-weight="400">decode</text>
+<rect x="612" y="428" width="22" height="32" rx="4" fill="#c4ced7"/>
+<text x="516.0" y="556" font-size="20" fill="#1c2733" text-anchor="middle" font-weight="700">NXP FRDM-MCXN236</text>
+<text x="516.0" y="582" font-size="17" fill="#5a6875" text-anchor="middle" font-weight="400">Zephyr</text>
+<rect x="24" y="346" width="280" height="270" rx="14" fill="#fff" stroke="#d3dce5" stroke-width="1.5"/>
+<rect x="50" y="376" width="228" height="132" rx="8" fill="#e4e7e3" stroke="#aab4b8" stroke-width="2"/>
+<g transform="translate(66 388) scale(1.96 1.8)"><rect width="100" height="60" fill="#f4f4ee"/>
+<circle cx="76" cy="16" r="8" fill="none" stroke="#1a1a1a" stroke-width="2"/>
+<path d="M0 60V46L28 20L50 44L66 30L100 56V60z" fill="#1a1a1a"/><path d="M0 60V54L40 40L100 60z" fill="#f4f4ee"/></g>
+<rect x="66" y="388" width="196" height="108" fill="none" stroke="#1a1a1a" stroke-width="1.5"/>
+<text x="164.0" y="556" font-size="20" fill="#1c2733" text-anchor="middle" font-weight="700">PIXPAPER-213-M</text>
+<text x="164.0" y="582" font-size="17" fill="#5a6875" text-anchor="middle" font-weight="400">2.13 inch e-paper, 250x122</text>
+<path d="M310 128H362" stroke="#0d7f96" stroke-width="5" fill="none" stroke-linecap="round" marker-end="url(#m0)"/>
+<text x="336" y="112" font-size="18" fill="#0d7f96" text-anchor="middle" font-weight="700">NFC</text>
+<path d="M516.0 300V338" stroke="#c45a00" stroke-width="5" fill="none" stroke-linecap="round" marker-end="url(#m1)"/>
+<text x="532.0" y="327" font-size="18" fill="#c45a00" text-anchor="start" font-weight="700">I2C</text>
+<text x="498.0" y="326" font-size="15" fill="#2850aa" text-anchor="end" font-weight="600">plugged together</text>
+<path d="M370 442H318" stroke="#23832a" stroke-width="5" fill="none" stroke-linecap="round" marker-end="url(#m2)"/>
+<text x="341" y="426" font-size="18" fill="#23832a" text-anchor="middle" font-weight="700">SPI</text>
+</svg>
